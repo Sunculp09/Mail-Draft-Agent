@@ -19,7 +19,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from groq import AsyncGroq
+from groq import APIStatusError, AsyncGroq, RateLimitError
 from pydantic import BaseModel, Field, ValidationError
 
 
@@ -262,8 +262,17 @@ async def _chat_json(client: AsyncGroq, system: str, user: str) -> dict[str, Any
         temperature=0.2,
         max_completion_tokens=2400,
     )
-    content = response.choices[0].message.content or "{}"
-    return json.loads(content)
+    content = (response.choices[0].message.content or "{}").strip()
+    try:
+        return json.loads(content)
+    except json.JSONDecodeError:
+        start, end = content.find("{"), content.rfind("}")
+        if start != -1 and end > start:
+            try:
+                return json.loads(content[start : end + 1])
+            except json.JSONDecodeError:
+                pass
+        raise RuntimeError("The AI model returned an invalid JSON response. Please try again.")
 
 
 async def _search(query: str, key: str, topic: str = "news") -> list[dict[str, Any]]:
@@ -293,7 +302,7 @@ async def _search(query: str, key: str, topic: str = "news") -> list[dict[str, A
             "url": item["url"],
             "domain": urlparse(item["url"]).netloc,
             "published_date": item.get("published_date") or "",
-            "content": _plain_text(full)[:3500],
+            "content": _plain_text(full)[:2000],
             "score": item.get("score", 0),
         })
     return out
@@ -368,7 +377,7 @@ async def _run_research(payload: ProspectRequest) -> AsyncIterator[str]:
                     json.dumps({
                         "today": str(today),
                         "prospect": payload.model_dump(),
-                        "sources": [{"source_id": sid, "title": s["title"], "published_date": s["published_date"], "content": s["content"]} for sid, s in source_by_id.items()],
+                        "sources": [{"source_id": sid, "title": s["title"], "published_date": s["published_date"], "content": s["content"]} for sid, s in list(source_by_id.items())[:9]],
                     }, ensure_ascii=False),
                 )
                 signals = found.get("signals", [])[:6]
@@ -420,7 +429,7 @@ async def _run_research(payload: ProspectRequest) -> AsyncIterator[str]:
                     rationale = f"{weak_note}Low confidence: the signal is weak or undated. {rationale}".strip()
 
                 yield mark("Verify evidence", "Checking the letter for unsupported claims.", "running")
-                cited_sources = [{"source_id": sid, "title": src["title"], "domain": src["domain"], "published_date": src["published_date"], "content": src["content"][:2500]}]
+                cited_sources = [{"source_id": sid, "title": src["title"], "domain": src["domain"], "published_date": src["published_date"], "content": src["content"][:2000]}]
                 audit_context = {
                     "prospect": {"person_name": payload.person_name, "company_name": payload.company_name, "job_title": payload.job_title},
                     "offer": payload.offer, "evidence": evidence, "cited_sources": cited_sources,
@@ -464,6 +473,15 @@ async def _run_research(payload: ProspectRequest) -> AsyncIterator[str]:
             })
             record = _serialize(_decode_row(record), include_content=True)
             yield _json_event("result", record)
+    except RateLimitError:
+        yield _json_event("error", {"message": "The AI provider rate or token limit was reached. Wait a few seconds and try again."})
+    except APIStatusError as exc:
+        detail = f"The AI provider rejected the request (status {exc.status_code})."
+        if exc.status_code == 401:
+            detail = "The Groq API key was rejected. Update GROQ_API_KEY in the environment."
+        elif exc.status_code == 413:
+            detail = "The research payload exceeded the AI model token limit. Try again or reduce source text."
+        yield _json_event("error", {"message": detail})
     except httpx.HTTPStatusError as exc:
         detail = "The research provider rejected the request. Check the Tavily key and usage limits."
         if exc.response.status_code == 401:
