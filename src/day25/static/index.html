@@ -34,8 +34,6 @@
             <div class="card-heading"><div><h2>Who are you reaching out to?</h2><p>Required fields are marked with an asterisk.</p></div></div>
             <form id="research-form">
               <div class="two-col"><label>Prospect name <span class="required">*</span><input name="person_name" placeholder="e.g. Jordan Lee" required minlength="2" maxlength="160"></label><label>Company <span class="required">*</span><input name="company_name" placeholder="e.g. Northstar Analytics" required minlength="2" maxlength="180"></label></div>
-              <div class="two-col"><label>Job title<input name="job_title" placeholder="e.g. VP of Finance (optional)" maxlength="180"></label><label>Company website<input name="company_website" placeholder="e.g. https://northstar.example (optional)" maxlength="400"></label></div>
-              <label>What you offer<textarea name="offer" rows="2" placeholder="Optional: brief context on your product or value proposition" maxlength="1500"></textarea></label>
               <div class="form-bottom"><label class="tone-field">Writing tone<select name="tone"><option>Professional</option><option>Warm and conversational</option><option>Direct and concise</option></select></label><button class="primary-button" type="submit" id="run-button"><span>Start research</span><span class="button-arrow">→</span></button></div>
               <p class="privacy-note">Prospect details go to Groq and Tavily for research. Drafts are saved for review and never sent automatically.</p>
             </form>
@@ -71,6 +69,6 @@
   </div>
   <div class="login-gate hidden" id="login-gate"><form class="login-card" id="login-form"><div class="brand-mark">S</div><div class="eyebrow accent">PRIVATE WORKSPACE</div><h2>Welcome back.</h2><p>Enter your workspace password to continue.</p><label>Workspace password<input name="password" type="password" autocomplete="current-password" required maxlength="300"></label><div class="login-error" id="login-error"></div><button class="primary-button" type="submit"><span>Continue</span><span class="button-arrow">→</span></button></form></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="/static/app.js?v=5" defer></script>
+  <script src="/static/app.js?v=6" defer></script>
 </body>
 </html>

@@ -112,7 +112,7 @@ async function refreshHistory() {
   const runs = response.ok ? await response.json() : [];
   $("#run-count").textContent = runs.length;
   const list = $("#history-list");
-  list.innerHTML = runs.length ? runs.map(run => `<div class="history-row" data-id="${run.id}"><span class="status-pill ${run.status === "needs_more_research" ? "warning" : ""}">${run.reviewed ? "Reviewed" : run.status === "needs_more_research" ? "Needs research" : "Review"}</span><strong>${esc(run.person_name)} · ${esc(run.company_name)}</strong><small>${new Date(run.created_at).toLocaleString()} · ${esc(run.job_title || "Role not specified")}</small></div>`).join("") : `<div class="empty-state">No saved runs yet. Start with a prospect brief.</div>`;
+  list.innerHTML = runs.length ? runs.map(run => `<div class="history-row" data-id="${run.id}"><span class="status-pill ${run.status === "needs_more_research" ? "warning" : ""}">${run.reviewed ? "Reviewed" : run.status === "needs_more_research" ? "Needs research" : "Review"}</span><strong>${esc(run.person_name)} · ${esc(run.company_name)}</strong><small>${new Date(run.created_at).toLocaleString()}</small></div>`).join("") : `<div class="empty-state">No saved runs yet. Start with a prospect brief.</div>`;
   $$(".history-row", list).forEach(row => row.addEventListener("click", () => openHistoryRun(row.dataset.id)));
 }
 
