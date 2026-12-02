@@ -43,6 +43,19 @@ The included `render.yaml` defines a public Render Web Service and a free Render
 - `TAVILY_API_KEY`
 The Blueprint connects `DATABASE_URL` to the database. Do not put secrets in `render.yaml` or commit `.env`.
 
+## Deploy to Vercel
+
+Vercel runs this FastAPI app as a Python Function. The `pyproject.toml` entrypoint and `vercel.json` configuration select the app, Singapore function region, and a five-minute maximum function duration for streaming research runs. Import this repository with the repository root as the Vercel project root.
+
+Set these Vercel environment variables for Production:
+
+- `ENVIRONMENT=production`
+- `GROQ_API_KEY`
+- `TAVILY_API_KEY`
+- `DATABASE_URL` — use the Render Postgres **external** connection URL with `sslmode=require`, because Vercel is outside Render's private network.
+
+The Vercel and Render deployments can use the same database, so their draft history is shared. The public app has no login: anyone with its URL can create, view, and edit drafts.
+
 The free Render web service sleeps after 15 minutes without traffic and can take about a minute to wake. Free Render Postgres databases expire 30 days after creation; for longer-lived draft history, select a paid Render database before launch. Render's free web service has an ephemeral filesystem, so the application requires a database URL in production rather than storing its SQLite database on that filesystem. The Blueprint uses free plans and therefore has those limits. The app is public: visitors can create drafts and access the shared draft history.
 
 ## Configuration
