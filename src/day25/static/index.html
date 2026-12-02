@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>SignalDraft | Prospect research</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css?v=5">
+  <link rel="stylesheet" href="/static/security.css?v=5">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="/"><span class="brand-mark">S</span><span>Signal<span class="brand-light">Draft</span></span></a>
+      <div class="workspace-label">WORKSPACE</div>
+      <button class="nav-item active" data-view="create"><span class="nav-icon">＋</span> New draft</button>
+      <button class="nav-item" data-view="history"><span class="nav-icon">◷</span> Draft history <span class="nav-count" id="run-count">0</span></button>
+      <div class="sidebar-foot"><span class="live-dot"></span>Human review before sending</div>
+    </aside>
+
+    <main class="main">
+      <section id="create-view" class="view">
+        <nav class="step-tabs" aria-label="Draft workflow">
+          <button class="step-tab active" data-step="brief" aria-selected="true"><span>1</span> Prospect brief</button>
+          <button class="step-tab" data-step="run" aria-selected="false"><span>2</span> Research</button>
+          <button class="step-tab" data-step="review" aria-selected="false"><span>3</span> Review draft</button>
+        </nav>
+
+        <section id="brief-panel" class="step-panel">
+          <div class="card form-card">
+            <div class="card-heading"><div><h2>Who are you reaching out to?</h2><p>Required fields are marked with an asterisk.</p></div></div>
+            <form id="research-form">
+              <div class="two-col"><label>Prospect name <span class="required">*</span><input name="person_name" placeholder="e.g. Jordan Lee" required minlength="2" maxlength="160"></label><label>Company <span class="required">*</span><input name="company_name" placeholder="e.g. Northstar Analytics" required minlength="2" maxlength="180"></label></div>
+              <div class="two-col"><label>Job title<input name="job_title" placeholder="e.g. VP of Finance (optional)" maxlength="180"></label><label>Company website<input name="company_website" placeholder="e.g. https://northstar.example (optional)" maxlength="400"></label></div>
+              <label>What you offer<textarea name="offer" rows="2" placeholder="Optional: brief context on your product or value proposition" maxlength="1500"></textarea></label>
+              <div class="form-bottom"><label class="tone-field">Writing tone<select name="tone"><option>Professional</option><option>Warm and conversational</option><option>Direct and concise</option></select></label><button class="primary-button" type="submit" id="run-button"><span>Start research</span><span class="button-arrow">→</span></button></div>
+              <p class="privacy-note">Prospect details go to Groq and Tavily for research. Drafts are saved for review and never sent automatically.</p>
+            </form>
+          </div>
+        </section>
+
+        <section id="run-panel" class="step-panel hidden">
+          <div class="card process-card">
+            <div class="run-heading"><div><div class="eyebrow accent">LIVE RUN</div><h2>Research progress</h2></div><span class="workflow-tag">4 steps</span></div>
+            <div class="stage-list" id="stage-list">
+              <div class="stage" data-stage="Plan research"><span class="stage-icon">01</span><div><strong>Plan research</strong><small>Prepare focused searches</small></div><span class="stage-status">Waiting</span></div>
+              <div class="stage" data-stage="Search public sources"><span class="stage-icon">02</span><div><strong>Search public sources</strong><small>Collect relevant public signals</small></div><span class="stage-status">Waiting</span></div>
+              <div class="stage" data-stage="Verify evidence"><span class="stage-icon">03</span><div><strong>Verify evidence</strong><small>Check quotes and factual claims</small></div><span class="stage-status">Waiting</span></div>
+              <div class="stage" data-stage="Build review package"><span class="stage-icon">04</span><div><strong>Prepare draft</strong><small>Save sources and draft for review</small></div><span class="stage-status">Waiting</span></div>
+            </div>
+            <div id="run-error" class="run-error hidden" role="alert"></div>
+          </div>
+        </section>
+
+        <section id="review-panel" class="step-panel hidden">
+          <div id="review-empty" class="card review-empty"><div class="empty-illustration">03</div><h2>Your draft will appear here</h2><p>Complete a research run to review its sources and email.</p></div>
+          <section id="result-panel" class="result-section hidden"></section>
+        </section>
+      </section>
+
+      <section id="history-view" class="view hidden">
+        <div class="page-heading"><div><div class="eyebrow accent">WORKSPACE</div><h1>Draft history</h1><p>Reopen a saved draft and its research.</p></div></div>
+        <div class="history-layout"><section class="card history-card"><div class="card-heading compact"><div><h2>Recent drafts</h2></div><button class="text-button" id="refresh-history">Refresh</button></div><div id="history-list" class="history-list"><div class="empty-state">No saved drafts yet.</div></div></section><section id="history-detail" class="card history-detail empty-detail"><div class="empty-illustration">↗</div><h3>Select a draft</h3><p>Its sources and message will appear here.</p></section></div>
+      </section>
+
+      <footer>SignalDraft <span>·</span> Human review required</footer>
+    </main>
+  </div>
+  <div class="login-gate hidden" id="login-gate"><form class="login-card" id="login-form"><div class="brand-mark">S</div><div class="eyebrow accent">PRIVATE WORKSPACE</div><h2>Welcome back.</h2><p>Enter your workspace password to continue.</p><label>Workspace password<input name="password" type="password" autocomplete="current-password" required maxlength="300"></label><div class="login-error" id="login-error"></div><button class="primary-button" type="submit"><span>Continue</span><span class="button-arrow">→</span></button></form></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/static/app.js?v=5" defer></script>
+</body>
+</html>
