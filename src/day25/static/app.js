@@ -78,7 +78,7 @@ function draftCard(run) {
   const evidence = run.evidence || [];
   const sources = run.sources || [];
   const sourceMap = Object.fromEntries(sources.map(source => [source.source_id, source]));
-  const badge = run.status === "needs_more_research" ? `<span class="status-pill warning">Needs more research</span>` : `<span class="status-pill">Ready for your review</span>`;
+  const badge = run.status === "needs_more_research" ? `<span class="status-pill warning">Low confidence - review carefully</span>` : `<span class="status-pill">Ready for your review</span>`;
   const evidenceHtml = evidence.length ? evidence.map(item => {
     const source = sourceMap[item.source_id] || {};
     return `<div class="source-item"><div class="source-meta">${esc(item.confidence || "")} confidence - ${esc(item.why_relevant || "")}</div><div class="angle-text">${esc(item.fact || "")}</div><div class="quote">"${esc(item.exact_quote || "")}"</div><a href="${safeHref(source.url || "#")}" target="_blank" rel="noopener noreferrer">${esc(source.title || source.domain || item.source_id)}</a><div class="source-meta">${esc(source.published_date || "Date not listed")} | ${esc(source.domain || "")}</div></div>`;
@@ -86,7 +86,7 @@ function draftCard(run) {
   const sourcesHtml = sources.length ? sources.map(source => `<div class="source-item"><a href="${safeHref(source.url)}" target="_blank" rel="noopener noreferrer">${esc(source.title || source.domain)}</a><div class="source-meta">${esc(source.published_date || "Date not listed")} | ${esc(source.domain || "")}</div></div>`).join("") : `<div class="rationale-text">No public sources were found.</div>`;
   const angleBlock = (run.angle || run.rationale) ? `<div class="source-item"><div class="source-meta">WHY THIS HOOK</div>${run.angle ? `<div class="angle-text">${esc(run.angle)}</div>` : ""}${run.rationale ? `<div class="rationale-text">${esc(run.rationale)}</div>` : ""}</div>` : "";
   const detailsHtml = `<details class="research-details" open><summary>Verified references (${evidence.length}) · Sources (${sources.length})</summary>${angleBlock}<div class="result-grid"><section class="result-block"><h3>Verified evidence</h3>${evidenceHtml}</section><section class="result-block"><h3>Sources</h3>${sourcesHtml}</section></div></details>`;
-  return `<div class="card result-card"><div class="result-top"><div><h2>Email draft</h2><p>${esc(run.person_name)} - ${esc(run.company_name)}</p></div>${badge}</div><div class="draft-editor"><label>Subject<input id="draft-subject" value="${esc(run.subject)}" maxlength="300"></label><label>Message<textarea id="draft-body" maxlength="4000">${esc(run.body)}</textarea></label></div><div class="result-actions"><button class="secondary-button" id="copy-draft">Copy draft</button><button class="save-button" id="save-draft">Save for review</button></div>${detailsHtml}</div>`;
+  return `<div class="card result-card"><div class="result-top"><div><h2>Letter draft</h2><p>${esc(run.person_name)} - ${esc(run.company_name)}</p></div>${badge}</div><div class="draft-editor"><label>Re:<input id="draft-subject" value="${esc(run.subject)}" maxlength="300"></label><label>Letter<textarea id="draft-body" maxlength="4000">${esc(run.body)}</textarea></label></div><div class="result-actions"><button class="secondary-button" id="copy-draft">Copy draft</button><button class="save-button" id="save-draft">Save for review</button></div>${detailsHtml}</div>`;
 }
 
 function showRun(run, target) {
@@ -94,7 +94,7 @@ function showRun(run, target) {
   if (target === resultPanel) $("#review-empty").classList.add("hidden");
   target.innerHTML = draftCard(run);
   $("#copy-draft", target)?.addEventListener("click", async () => {
-    await navigator.clipboard.writeText(`Subject: ${$("#draft-subject", target).value}\n\n${$("#draft-body", target).value}`);
+    await navigator.clipboard.writeText(`Re: ${$("#draft-subject", target).value}\n\n${$("#draft-body", target).value}`);
     toast("Draft copied to clipboard.");
   });
   $("#save-draft", target)?.addEventListener("click", () => saveDraft(run.id, target));
