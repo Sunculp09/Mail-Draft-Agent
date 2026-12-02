@@ -144,7 +144,14 @@ async def main_async() -> None:
     )
     await run_case(
         "Edge 3: audit rejects unsupported personalization",
-        [SOURCE], [plan(), grounded_draft(), {"supported": False, "unsupported_claims": ["Unsupported claim"]}],
+        [SOURCE],
+        [
+            plan(),
+            grounded_draft(),
+            {"supported": False, "unsupported_claims": ["Unsupported claim"]},
+            {"subject": "Finance operations at Northstar", "body": grounded_draft()["body"]},
+            {"supported": False, "unsupported_claims": ["Unsupported claim"]},
+        ],
         "needs_more_research",
     )
     await run_case(
