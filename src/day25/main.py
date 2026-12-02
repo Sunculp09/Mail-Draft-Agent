@@ -20,7 +20,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from groq import APIStatusError, AsyncGroq, RateLimitError
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, ValidationError, field_validator
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -122,6 +122,20 @@ class ProspectRequest(BaseModel):
     company_website: str = Field(default="", max_length=400)
     offer: str = Field(default="", max_length=1500)
     tone: str = Field(default="Professional", max_length=40)
+
+    @field_validator("person_name", "company_name", "job_title", "tone", mode="before")
+    @classmethod
+    def _clean_text_fields(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            return re.sub(r"\s+", " ", value).strip()
+        return value
+
+    @field_validator("company_website", "offer", mode="before")
+    @classmethod
+    def _strip_fields(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            return value.strip()
+        return value
 
 
 class DraftUpdate(BaseModel):
