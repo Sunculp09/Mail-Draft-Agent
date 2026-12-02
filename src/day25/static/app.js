@@ -124,27 +124,6 @@ async function openHistoryRun(id) {
   const detail = $("#history-detail"); detail.classList.remove("empty-detail"); showRun(run, detail);
 }
 
-async function initializeSession() {
-  try {
-    const response = await fetch("/api/session");
-    const session = await response.json();
-    if (session.auth_required && !session.authenticated) $("#login-gate").classList.remove("hidden");
-    else { $("#login-gate").classList.add("hidden"); await refreshHistory(); }
-  } catch { toast("Could not check workspace access."); }
-}
-
-$("#login-form").addEventListener("submit", async event => {
-  event.preventDefault();
-  const password = new FormData(event.currentTarget).get("password");
-  const errorBox = $("#login-error"); errorBox.textContent = "";
-  try {
-    const response = await fetch("/api/login", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password})});
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.detail || "Could not sign in.");
-    event.currentTarget.reset(); $("#login-gate").classList.add("hidden"); await refreshHistory();
-  } catch (error) { errorBox.textContent = error.message; }
-});
-
 async function openView(name) {
   $$(".view").forEach(view => view.classList.toggle("hidden", view.id !== `${name}-view`));
   $$(".nav-item").forEach(item => item.classList.toggle("active", item.dataset.view === name));
@@ -153,4 +132,4 @@ async function openView(name) {
 $$('[data-view]').forEach(button => button.addEventListener("click", () => openView(button.dataset.view)));
 $$('[data-step]').forEach(button => button.addEventListener("click", () => selectStep(button.dataset.step)));
 $("#refresh-history").addEventListener("click", refreshHistory);
-initializeSession();
+refreshHistory();

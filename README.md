@@ -37,15 +37,13 @@ This runner uses controlled provider fixtures to exercise the real research work
 
 ## Deploy to Render
 
-The included `render.yaml` defines a Render Web Service and a free Render Postgres database. Connect the Git repository containing this folder to Render and deploy the Blueprint. Render will request the secret values marked `sync: false`:
+The included `render.yaml` defines a public Render Web Service and a free Render Postgres database. Connect the Git repository containing this folder to Render and deploy the Blueprint. Render will request the secret values marked `sync: false`:
 
 - `GROQ_API_KEY`
 - `TAVILY_API_KEY`
-- `APP_PASSWORD` — choose a strong workspace password
+The Blueprint connects `DATABASE_URL` to the database. Do not put secrets in `render.yaml` or commit `.env`.
 
-The Blueprint generates `SESSION_SECRET` and connects `DATABASE_URL` to the database. Do not put secrets in `render.yaml` or commit `.env`.
-
-The free Render web service sleeps after 15 minutes without traffic and can take about a minute to wake. Free Render Postgres databases expire 30 days after creation; for longer-lived draft history, select a paid Render database before launch. Render's free web service has an ephemeral filesystem, so the application requires a database URL in production rather than storing its SQLite database on that filesystem. The Blueprint uses free plans and therefore has those limits. The production app requires `APP_PASSWORD` to be at least 16 characters.
+The free Render web service sleeps after 15 minutes without traffic and can take about a minute to wake. Free Render Postgres databases expire 30 days after creation; for longer-lived draft history, select a paid Render database before launch. Render's free web service has an ephemeral filesystem, so the application requires a database URL in production rather than storing its SQLite database on that filesystem. The Blueprint uses free plans and therefore has those limits. The app is public: visitors can create drafts and access the shared draft history.
 
 ## Configuration
 
@@ -54,11 +52,9 @@ The free Render web service sleeps after 15 minutes without traffic and can take
 | `GROQ_API_KEY` | Groq API credential |
 | `TAVILY_API_KEY` | Tavily Search API credential |
 | `GROQ_MODEL` | Optional model override; defaults to `openai/gpt-oss-120b` |
-| `APP_PASSWORD` | Enables the private workspace login |
-| `SESSION_SECRET` | Signs the secure session cookie |
 | `DATABASE_URL` | PostgreSQL connection URL for Render or another database |
 | `DATABASE_PATH` | Optional local SQLite file path |
-| `ENVIRONMENT` | Set to `production` on Render to require login and PostgreSQL configuration |
+| `ENVIRONMENT` | Set to `production` on Render to require PostgreSQL configuration |
 
 ## Safety and current limits
 
@@ -67,5 +63,5 @@ The free Render web service sleeps after 15 minutes without traffic and can take
 - A quote must match the selected source text before it is treated as evidence; an LLM audit is an additional check, not a guarantee that every nuance is correct.
 - Prepared edge cases include no public results, a model quote that does not match its source, a claim the audit cannot verify, an invalid company URL, and an unavailable search/LLM provider.
 - Search coverage depends on public sources returned by Tavily. Missing or weak evidence is surfaced rather than filled in with invented personalization.
-- Authentication uses one workspace password. Add user accounts and stronger access controls before sharing this with a team.
+- The app is publicly accessible; anyone with the link can create, view, and edit drafts in the shared workspace.
 - Database tables are created automatically on startup. For schema changes after launch, add a migration workflow before changing the production schema.

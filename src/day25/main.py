@@ -1,9 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-import base64
-import hashlib
-import hmac
 import json
 import os
 import re
@@ -23,7 +20,6 @@ from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from groq import AsyncGroq
 from pydantic import BaseModel, Field, ValidationError
-import secrets
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -358,93 +354,29 @@ def _serialize(run: dict[str, Any], include_content: bool = False) -> dict[str, 
 
 app = FastAPI(title="SignalDraft", description="Source-grounded B2B outreach drafts for human review", version="1.0.0")
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
-_login_attempts: dict[str, deque[float]] = defaultdict(deque)
+_rate_attempts: dict[str, deque[float]] = defaultdict(deque)
 
 
 @app.on_event("startup")
 async def validate_production_configuration() -> None:
     if os.getenv("ENVIRONMENT", "development").lower() != "production":
         return
-    missing = [key for key in ("APP_PASSWORD", "SESSION_SECRET", "DATABASE_URL", "GROQ_API_KEY", "TAVILY_API_KEY") if not os.getenv(key, "").strip()]
+    missing = [key for key in ("DATABASE_URL", "GROQ_API_KEY", "TAVILY_API_KEY") if not os.getenv(key, "").strip()]
     if missing:
         raise RuntimeError("Missing required production configuration: " + ", ".join(missing))
     if not POSTGRES:
         raise RuntimeError("Production must use PostgreSQL; local SQLite is not durable on Render free services.")
-    if len(os.environ["APP_PASSWORD"]) < 16:
-        raise RuntimeError("APP_PASSWORD must be at least 16 characters in production.")
-
-
-def _require_login(request: Request) -> None:
-    if os.getenv("ENVIRONMENT", "development").lower() == "production":
-        if not os.getenv("APP_PASSWORD") or not os.getenv("SESSION_SECRET") or not os.getenv("DATABASE_URL"):
-            raise HTTPException(status_code=503, detail="Production access, session, and database settings are required.")
-    password = os.getenv("APP_PASSWORD", "").strip()
-    if password and not _valid_session(request.cookies.get("sd_session", "")):
-        raise HTTPException(status_code=401, detail="Sign in to use SignalDraft.")
 
 
 def _rate_allowed(key: str, maximum: int, interval: int) -> bool:
     now = time.monotonic()
-    attempts = _login_attempts[key]
+    attempts = _rate_attempts[key]
     while attempts and now - attempts[0] > interval:
         attempts.popleft()
     if len(attempts) >= maximum:
         return False
     attempts.append(now)
     return True
-
-
-def _session_token() -> str:
-    secret = os.getenv("SESSION_SECRET", "local-development-session-secret")
-    expires = int(time.time()) + 60 * 60 * 24 * 14
-    payload = base64.urlsafe_b64encode(f"signaldraft-session-v1:{expires}".encode()).decode().rstrip("=")
-    signature = hmac.new(secret.encode(), payload.encode(), hashlib.sha256).hexdigest()
-    return f"{payload}.{signature}"
-
-
-def _valid_session(token: str) -> bool:
-    if not token or "." not in token:
-        return False
-    payload, supplied = token.rsplit(".", 1)
-    secret = os.getenv("SESSION_SECRET", "local-development-session-secret")
-    expected = hmac.new(secret.encode(), payload.encode(), hashlib.sha256).hexdigest()
-    try:
-        decoded = base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)).decode()
-        prefix, expires = decoded.rsplit(":", 1)
-        not_expired = prefix == "signaldraft-session-v1" and int(expires) > int(time.time())
-    except (ValueError, UnicodeDecodeError):
-        not_expired = False
-    return not_expired and hmac.compare_digest(supplied, expected)
-
-
-@app.get("/api/session")
-def session_status(request: Request) -> dict[str, bool]:
-    return {"auth_required": bool(os.getenv("APP_PASSWORD")), "authenticated": _valid_session(request.cookies.get("sd_session", ""))}
-
-
-class LoginRequest(BaseModel):
-    password: str = Field(min_length=1, max_length=300)
-
-
-@app.post("/api/login")
-def login(payload: LoginRequest, request: Request) -> dict[str, bool]:
-    password = os.getenv("APP_PASSWORD", "").strip()
-    if not password:
-        return {"ok": True, "auth_required": False}
-    if request.client and not _rate_allowed(f"login:{request.client.host}", 10, 900):
-        raise HTTPException(status_code=429, detail="Too many sign-in attempts. Wait 15 minutes and try again.")
-    if not secrets.compare_digest(payload.password, password):
-        raise HTTPException(status_code=401, detail="That password did not match.")
-    request.scope["_login_cookie"] = True
-    return {"ok": True, "auth_required": True}
-
-
-@app.middleware("http")
-async def issue_login_cookie(request: Request, call_next):
-    response = await call_next(request)
-    if request.url.path == "/api/login" and request.method == "POST" and request.scope.get("_login_cookie"):
-        response.set_cookie("sd_session", _session_token(), httponly=True, secure=os.getenv("ENVIRONMENT", "development").lower() == "production", samesite="lax", max_age=60 * 60 * 24 * 14, path="/")
-    return response
 
 
 @app.get("/")
@@ -459,23 +391,20 @@ def health() -> dict[str, str]:
 
 @app.post("/api/runs/stream")
 async def create_run(payload: ProspectRequest, request: Request) -> StreamingResponse:
-    _require_login(request)
     if request.client and not _rate_allowed(f"run:{request.client.host}", 30, 3600):
         raise HTTPException(status_code=429, detail="Too many research runs. Try again later.")
     return StreamingResponse(_run_research(payload), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 @app.get("/api/runs")
-def list_runs(request: Request) -> list[dict[str, Any]]:
-    _require_login(request)
+def list_runs() -> list[dict[str, Any]]:
     with _db() as connection:
         rows = connection.execute("SELECT * FROM outreach_runs ORDER BY created_at DESC LIMIT 50").fetchall()
         return [_serialize(_decode_row(row)) for row in rows]
 
 
 @app.get("/api/runs/{run_id}")
-def get_run(run_id: int, request: Request) -> dict[str, Any]:
-    _require_login(request)
+def get_run(run_id: int) -> dict[str, Any]:
     placeholder = "%s" if POSTGRES else "?"
     with _db() as connection:
         row = connection.execute(f"SELECT * FROM outreach_runs WHERE id={placeholder}", (run_id,)).fetchone()
@@ -485,8 +414,7 @@ def get_run(run_id: int, request: Request) -> dict[str, Any]:
 
 
 @app.patch("/api/runs/{run_id}")
-def update_run(run_id: int, changes: DraftUpdate, request: Request) -> dict[str, Any]:
-    _require_login(request)
+def update_run(run_id: int, changes: DraftUpdate) -> dict[str, Any]:
     placeholder = "%s" if POSTGRES else "?"
     with _db() as connection:
         row = connection.execute(f"SELECT * FROM outreach_runs WHERE id={placeholder}", (run_id,)).fetchone()

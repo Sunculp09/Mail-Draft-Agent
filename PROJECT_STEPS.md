@@ -18,10 +18,10 @@
 
 9. **View run history** — The app saves the prospect brief, sources, evidence, draft, status, and activity log. Local development uses Python’s built-in SQLite. Render production is configured to use PostgreSQL because Render’s free service filesystem does not preserve local database files.
 
-10. **Protect workspace access** — In production, the app requires a workspace password, signed session secret, provider keys, and PostgreSQL URL. It uses secure session cookies and limits login attempts and research runs. Secrets are provided through environment variables and `.env` is excluded from Git.
+10. **Make the workspace public** — No password or account is required. Anyone with the link can create, view, and edit drafts in the shared workspace. Provider keys and the PostgreSQL URL stay in environment variables; `.env` is excluded from Git.
 
 11. **Handle edge cases** — The workflow has fallbacks for no search results, a quote that does not match its source, an unsupported draft claim, an invalid company URL, and a provider error or timeout. Weak evidence is shown as weak instead of being presented as a verified fact.
 
-12. **Verify locally** — Python compilation and JavaScript syntax checks pass. Local smoke checks verified page and asset loading, login protection, SQLite saving, draft editing, and run history. Mocked provider checks verified a source-backed draft and safe fallbacks for missing evidence, mismatched quotes, and unsupported claims. No real prospect data was sent during these checks.
+12. **Verify locally** — Local smoke checks verified page and asset loading, SQLite saving, draft editing, and run history. Mocked provider checks verified a source-backed draft and safe fallbacks for missing evidence, mismatched quotes, and unsupported claims. No real prospect data was sent during these checks.
 
-13. **Deploy on Render** — The `render.yaml` Blueprint defines a Python web service and PostgreSQL database. Deployment still requires connecting Render, linking a Git repository containing this folder, and entering `GROQ_API_KEY`, `TAVILY_API_KEY`, and a strong `APP_PASSWORD` in Render’s environment settings. The current Blueprint uses free Render plans; its free PostgreSQL database expires after 30 days, so choose a paid database before deployment if draft history must persist longer.
+13. **Deploy on Render** — The `render.yaml` Blueprint defines a Python web service and PostgreSQL database. Deployment requires `GROQ_API_KEY` and `TAVILY_API_KEY` in Render's environment settings; `DATABASE_URL` is connected automatically. The current Blueprint uses free Render plans; its free PostgreSQL database expires after 30 days, so choose a paid database if draft history must persist longer.
